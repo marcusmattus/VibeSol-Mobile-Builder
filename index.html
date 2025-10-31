@@ -1,0 +1,374 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>VibeSol Mobile Builder - Build Solana Apps in Minutes</title>
+    <meta name="description" content="Create Solana mobile dApps with OK Computer's retro-futuristic design system. Build meme tokens, DeFi wallets, NFT galleries in minutes.">
+    
+    <!-- Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&family=Inter:wght@300;400;500;600;700&family=Fira+Code:wght@300;400;500&family=Press+Start+2P&display=swap" rel="stylesheet">
+    
+    <!-- Core Libraries -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/animejs/3.2.1/anime.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/p5.js/1.7.0/p5.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pixi.js/7.3.2/pixi.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/typed.js/2.0.12/typed.min.js"></script>
+    <link rel="stylesheet" href="https://unpkg.com/splitting@1.0.6/dist/splitting.css">
+    <script src="https://unpkg.com/splitting@1.0.6/dist/splitting.min.js"></script>
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        'solana-green': '#00FF88',
+                        'solana-purple': '#9945FF',
+                        'bright-teal': '#14F195',
+                        'dark-space': '#0A0B0D',
+                        'card-bg': '#1A1B1F',
+                        'pixel-grid': '#333333',
+                        'terminal-green': '#00FF41'
+                    },
+                    fontFamily: {
+                        'mono': ['IBM Plex Mono', 'monospace'],
+                        'inter': ['Inter', 'sans-serif'],
+                        'code': ['Fira Code', 'monospace'],
+                        'pixel': ['Press Start 2P', 'cursive']
+                    }
+                }
+            }
+        }
+    </script>
+    
+    <style>
+        body {
+            background: linear-gradient(135deg, #0A0B0D 0%, #1A1B1F 100%);
+            font-family: 'Inter', sans-serif;
+            overflow-x: hidden;
+        }
+        
+        .pixel-border {
+            border: 2px solid #00FF88;
+            box-shadow: 0 0 10px rgba(0, 255, 136, 0.3);
+        }
+        
+        .neon-glow {
+            text-shadow: 0 0 10px #00FF88, 0 0 20px #00FF88, 0 0 30px #00FF88;
+        }
+        
+        .terminal-bg {
+            background: #0A0B0D;
+            border: 1px solid #333333;
+            box-shadow: inset 0 0 20px rgba(0, 255, 136, 0.1);
+        }
+        
+        .pixel-button {
+            background: linear-gradient(45deg, #1A1B1F, #333333);
+            border: 2px solid #00FF88;
+            box-shadow: 0 4px 0 #00FF88, 0 6px 10px rgba(0, 255, 136, 0.3);
+            transition: all 0.1s ease;
+        }
+        
+        .pixel-button:active {
+            transform: translateY(2px);
+            box-shadow: 0 2px 0 #00FF88, 0 3px 5px rgba(0, 255, 136, 0.3);
+        }
+        
+        .typewriter {
+            overflow: hidden;
+            border-right: 2px solid #00FF88;
+            animation: blink-caret 1s step-end infinite;
+        }
+        
+        @keyframes blink-caret {
+            from, to { border-color: transparent }
+            50% { border-color: #00FF88 }
+        }
+        
+        .matrix-bg {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: -1;
+            opacity: 0.1;
+        }
+        
+        .scroll-reveal {
+            opacity: 0;
+            transform: translateY(20px);
+            transition: all 0.6s ease;
+        }
+        
+        .scroll-reveal.revealed {
+            opacity: 1;
+            transform: translateY(0);
+        }
+        
+        .qr-glow {
+            box-shadow: 0 0 20px rgba(20, 241, 149, 0.5);
+            animation: pulse-glow 2s ease-in-out infinite alternate;
+        }
+        
+        @keyframes pulse-glow {
+            from { box-shadow: 0 0 20px rgba(20, 241, 149, 0.5) }
+            to { box-shadow: 0 0 30px rgba(20, 241, 149, 0.8) }
+        }
+        
+        .app-preview {
+            background: #1A1B1F;
+            border: 3px solid #333333;
+            border-radius: 20px;
+            box-shadow: 0 0 30px rgba(0, 255, 136, 0.2);
+        }
+        
+        .code-terminal {
+            background: #0A0B0D;
+            border: 1px solid #00FF88;
+            font-family: 'Fira Code', monospace;
+            color: #00FF41;
+        }
+        
+        .component-library {
+            background: rgba(26, 27, 31, 0.9);
+            backdrop-filter: blur(10px);
+            border: 1px solid #333333;
+        }
+        
+        .wallet-status {
+            background: linear-gradient(45deg, #1A1B1F, #333333);
+            border: 1px solid #9945FF;
+            box-shadow: 0 0 15px rgba(153, 69, 255, 0.3);
+        }
+    </style>
+</head>
+<body class="text-white">
+    <!-- Matrix Background -->
+    <div id="matrix-canvas" class="matrix-bg"></div>
+    
+    <!-- Navigation -->
+    <nav class="fixed top-0 w-full z-50 bg-dark-space/90 backdrop-blur-md border-b border-pixel-grid">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex justify-between items-center h-16">
+                <div class="flex items-center space-x-3">
+                    <img src="resources/solana-logo.png" alt="VibeSol" class="h-8 w-8">
+                    <h1 class="text-xl font-mono font-bold neon-glow">VibeSol</h1>
+                </div>
+                <div class="hidden md:flex space-x-6">
+                    <a href="index.html" class="text-solana-green font-mono hover:text-bright-teal transition-colors">Builder</a>
+                    <a href="templates.html" class="text-white font-mono hover:text-solana-green transition-colors">Templates</a>
+                    <a href="wallet.html" class="text-white font-mono hover:text-solana-green transition-colors">Wallet</a>
+                </div>
+                <div class="wallet-status px-4 py-2 rounded-lg">
+                    <span class="text-sm font-mono" id="wallet-status">Wallet Disconnected</span>
+                </div>
+            </div>
+        </div>
+    </nav>
+    
+    <!-- Hero Section -->
+    <section class="pt-24 pb-12 relative">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="text-center mb-12 scroll-reveal">
+                <h2 class="text-4xl md:text-6xl font-mono font-bold mb-4">
+                    <span class="neon-glow">Build Solana Apps</span><br>
+                    <span class="text-bright-teal">in Minutes</span>
+                </h2>
+                <p class="text-xl text-gray-300 max-w-3xl mx-auto mb-8">
+                    Create mobile dApps with OK Computer's retro-futuristic design system. 
+                    From meme tokens to DeFi wallets, build and deploy to app stores instantly.
+                </p>
+                <div class="flex flex-col sm:flex-row gap-4 justify-center">
+                    <button class="pixel-button px-8 py-3 rounded-lg font-mono font-semibold text-white">
+                        Start Building
+                    </button>
+                    <button class="border-2 border-solana-purple px-8 py-3 rounded-lg font-mono font-semibold text-solana-purple hover:bg-solana-purple hover:text-white transition-all">
+                        View Templates
+                    </button>
+                </div>
+            </div>
+        </div>
+    </section>
+    
+    <!-- App Builder Interface -->
+    <section class="py-12">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="grid grid-cols-1 lg:grid-cols-4 gap-6 h-screen max-h-[800px]">
+                
+                <!-- Template Selection Panel -->
+                <div class="component-library rounded-lg p-4 scroll-reveal">
+                    <h3 class="text-lg font-mono font-semibold mb-4 text-solana-green">App Templates</h3>
+                    <div class="space-y-3">
+                        <div class="template-card p-3 rounded-lg border border-pixel-grid hover:border-solana-green cursor-pointer transition-all" data-template="meme">
+                            <div class="flex items-center space-x-3">
+                                <img src="resources/template-meme.png" alt="Meme Token" class="w-12 h-12 rounded-lg">
+                                <div>
+                                    <h4 class="font-mono font-semibold text-sm">Meme Token</h4>
+                                    <p class="text-xs text-gray-400">5 min build</p>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="template-card p-3 rounded-lg border border-pixel-grid hover:border-solana-green cursor-pointer transition-all" data-template="defi">
+                            <div class="flex items-center space-x-3">
+                                <img src="resources/template-defi.png" alt="DeFi Wallet" class="w-12 h-12 rounded-lg">
+                                <div>
+                                    <h4 class="font-mono font-semibold text-sm">DeFi Wallet</h4>
+                                    <p class="text-xs text-gray-400">10 min build</p>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="template-card p-3 rounded-lg border border-pixel-grid hover:border-solana-green cursor-pointer transition-all" data-template="nft">
+                            <div class="flex items-center space-x-3">
+                                <img src="resources/template-nft.png" alt="NFT Gallery" class="w-12 h-12 rounded-lg">
+                                <div>
+                                    <h4 class="font-mono font-semibold text-sm">NFT Gallery</h4>
+                                    <p class="text-xs text-gray-400">7 min build</p>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="template-card p-3 rounded-lg border border-pixel-grid hover:border-solana-green cursor-pointer transition-all" data-template="payments">
+                            <div class="flex items-center space-x-3">
+                                <img src="resources/template-payments.png" alt="Payments" class="w-12 h-12 rounded-lg">
+                                <div>
+                                    <h4 class="font-mono font-semibold text-sm">Solana Pay</h4>
+                                    <p class="text-xs text-gray-400">8 min build</p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <h3 class="text-lg font-mono font-semibold mt-6 mb-4 text-solana-green">Components</h3>
+                    <div class="grid grid-cols-2 gap-2">
+                        <div class="component-item p-2 rounded border border-pixel-grid text-center cursor-pointer hover:border-bright-teal transition-all" data-component="button">
+                            <div class="w-8 h-6 bg-solana-green rounded mx-auto mb-1"></div>
+                            <span class="text-xs font-mono">Button</span>
+                        </div>
+                        <div class="component-item p-2 rounded border border-pixel-grid text-center cursor-pointer hover:border-bright-teal transition-all" data-component="card">
+                            <div class="w-8 h-6 bg-solana-purple rounded mx-auto mb-1"></div>
+                            <span class="text-xs font-mono">Card</span>
+                        </div>
+                        <div class="component-item p-2 rounded border border-pixel-grid text-center cursor-pointer hover:border-bright-teal transition-all" data-component="input">
+                            <div class="w-8 h-6 bg-bright-teal rounded mx-auto mb-1"></div>
+                            <span class="text-xs font-mono">Input</span>
+                        </div>
+                        <div class="component-item p-2 rounded border border-pixel-grid text-center cursor-pointer hover:border-bright-teal transition-all" data-component="chart">
+                            <div class="w-8 h-6 bg-terminal-green rounded mx-auto mb-1"></div>
+                            <span class="text-xs font-mono">Chart</span>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- App Preview -->
+                <div class="lg:col-span-2 app-preview p-6 scroll-reveal">
+                    <div class="h-full flex flex-col">
+                        <div class="flex items-center justify-between mb-4">
+                            <h3 class="text-lg font-mono font-semibold text-solana-green">Live Preview</h3>
+                            <div class="flex space-x-2">
+                                <button class="px-3 py-1 bg-solana-green text-black font-mono text-xs rounded">iOS</button>
+                                <button class="px-3 py-1 border border-solana-purple text-solana-purple font-mono text-xs rounded">Android</button>
+                            </div>
+                        </div>
+                        
+                        <div class="flex-1 bg-dark-space rounded-lg p-4 relative overflow-hidden" id="app-preview">
+                            <div class="text-center py-12">
+                                <div class="w-16 h-16 bg-solana-green rounded-lg mx-auto mb-4 flex items-center justify-center">
+                                    <span class="text-2xl">🚀</span>
+                                </div>
+                                <h4 class="text-xl font-mono font-semibold mb-2">Select a Template</h4>
+                                <p class="text-gray-400 text-sm">Choose a template to start building your Solana dApp</p>
+                            </div>
+                        </div>
+                        
+                        <div class="mt-4 flex space-x-3">
+                            <button class="flex-1 pixel-button py-2 px-4 rounded font-mono text-sm" id="generate-qr">
+                                Generate QR Code
+                            </button>
+                            <button class="flex-1 border-2 border-solana-purple py-2 px-4 rounded font-mono text-sm text-solana-purple hover:bg-solana-purple hover:text-white transition-all" id="deploy-app">
+                                Deploy App
+                            </button>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- Code Terminal & Build Status -->
+                <div class="space-y-6">
+                    <!-- Code Generation -->
+                    <div class="code-terminal rounded-lg p-4 h-64 scroll-reveal">
+                        <h3 class="text-sm font-mono font-semibold mb-3 text-terminal-green">Generated Code</h3>
+                        <div class="h-full overflow-y-auto text-xs font-code" id="code-output">
+                            <div class="typewriter">// VibeSol Mobile Builder
+// Generated React Native Code
+
+import React from 'react';
+import { View, Text } from 'react-native';
+
+export default function App() {
+  return (
+    <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center' }}>
+      <Text>Welcome to VibeSol!</Text>
+    </View>
+  );
+}</div>
+                        </div>
+                    </div>
+                    
+                    <!-- Build Status -->
+                    <div class="component-library rounded-lg p-4 scroll-reveal">
+                        <h3 class="text-sm font-mono font-semibold mb-3 text-solana-green">Build Status</h3>
+                        <div class="space-y-3">
+                            <div class="flex items-center justify-between">
+                                <span class="text-xs font-mono">Template</span>
+                                <span class="text-xs text-solana-green" id="build-template">None Selected</span>
+                            </div>
+                            <div class="flex items-center justify-between">
+                                <span class="text-xs font-mono">Components</span>
+                                <span class="text-xs text-bright-teal" id="build-components">0</span>
+                            </div>
+                            <div class="flex items-center justify-between">
+                                <span class="text-xs font-mono">Build Time</span>
+                                <span class="text-xs text-terminal-green" id="build-time">0 min</span>
+                            </div>
+                            <div class="w-full bg-pixel-grid rounded-full h-2">
+                                <div class="bg-solana-green h-2 rounded-full transition-all duration-500" style="width: 0%" id="build-progress"></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+    
+    <!-- QR Code Modal -->
+    <div id="qr-modal" class="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 hidden items-center justify-center">
+        <div class="bg-card-bg rounded-lg p-8 max-w-md w-full mx-4">
+            <div class="text-center">
+                <h3 class="text-2xl font-mono font-bold mb-4 neon-glow">Scan with Expo Go</h3>
+                <div class="qr-glow inline-block p-4 rounded-lg mb-4">
+                    <div id="qr-code" class="w-48 h-48 bg-white rounded-lg flex items-center justify-center">
+                        <span class="text-black font-mono text-sm">QR Code</span>
+                    </div>
+                </div>
+                <p class="text-gray-300 text-sm mb-6">Scan this QR code with the Expo Go app to preview your dApp on your device.</p>
+                <button class="pixel-button px-6 py-2 rounded font-mono" onclick="closeQRModal()">Close</button>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Footer -->
+    <footer class="border-t border-pixel-grid mt-12 py-8">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 text-center">
+            <div class="flex items-center justify-center space-x-2 mb-4">
+                <img src="resources/solana-logo.png" alt="Solana" class="h-6 w-6">
+                <span class="font-mono text-solana-green">Built with Solana Mobile Stack</span>
+            </div>
+            <p class="text-gray-400 text-sm font-mono">© 2025 VibeSol Mobile Builder. OK Computer Design System.</p>
+        </div>
+    </footer>
+    
+    <script src="main.js"></script>
+</body>
+</html>

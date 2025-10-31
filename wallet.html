@@ -1,0 +1,761 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Wallet Integration - VibeSol Mobile Builder</title>
+    <meta name="description" content="Experience Solana wallet integration with Phantom, Backpack, and Solflare. Generate Solana Pay QR codes and test payment flows.">
+    
+    <!-- Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&family=Inter:wght@300;400;500;600;700&family=Fira+Code:wght@300;400;500&family=Press+Start+2P&display=swap" rel="stylesheet">
+    
+    <!-- Core Libraries -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/animejs/3.2.1/anime.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/p5.js/1.7.0/p5.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode/1.5.3/qrcode.min.js"></script>
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        'solana-green': '#00FF88',
+                        'solana-purple': '#9945FF',
+                        'bright-teal': '#14F195',
+                        'dark-space': '#0A0B0D',
+                        'card-bg': '#1A1B1F',
+                        'pixel-grid': '#333333',
+                        'terminal-green': '#00FF41'
+                    },
+                    fontFamily: {
+                        'mono': ['IBM Plex Mono', 'monospace'],
+                        'inter': ['Inter', 'sans-serif'],
+                        'code': ['Fira Code', 'monospace'],
+                        'pixel': ['Press Start 2P', 'cursive']
+                    }
+                }
+            }
+        }
+    </script>
+    
+    <style>
+        body {
+            background: linear-gradient(135deg, #0A0B0D 0%, #1A1B1F 100%);
+            font-family: 'Inter', sans-serif;
+            overflow-x: hidden;
+        }
+        
+        .pixel-border {
+            border: 2px solid #00FF88;
+            box-shadow: 0 0 10px rgba(0, 255, 136, 0.3);
+        }
+        
+        .neon-glow {
+            text-shadow: 0 0 10px #00FF88, 0 0 20px #00FF88, 0 0 30px #00FF88;
+        }
+        
+        .pixel-button {
+            background: linear-gradient(45deg, #1A1B1F, #333333);
+            border: 2px solid #00FF88;
+            box-shadow: 0 4px 0 #00FF88, 0 6px 10px rgba(0, 255, 136, 0.3);
+            transition: all 0.1s ease;
+        }
+        
+        .pixel-button:active {
+            transform: translateY(2px);
+            box-shadow: 0 2px 0 #00FF88, 0 3px 5px rgba(0, 255, 136, 0.3);
+        }
+        
+        .wallet-card {
+            background: rgba(26, 27, 31, 0.9);
+            backdrop-filter: blur(10px);
+            border: 1px solid #333333;
+            transition: all 0.3s ease;
+        }
+        
+        .wallet-card:hover {
+            border-color: #00FF88;
+            box-shadow: 0 0 20px rgba(0, 255, 136, 0.2);
+        }
+        
+        .wallet-card.connected {
+            border-color: #00FF88;
+            box-shadow: 0 0 20px rgba(0, 255, 136, 0.3);
+        }
+        
+        .wallet-card.connecting {
+            border-color: #14F195;
+            box-shadow: 0 0 20px rgba(20, 241, 149, 0.3);
+            animation: pulse 2s infinite;
+        }
+        
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.7; }
+        }
+        
+        .transaction-item {
+            background: rgba(26, 27, 31, 0.7);
+            border: 1px solid #333333;
+            transition: all 0.3s ease;
+        }
+        
+        .transaction-item:hover {
+            border-color: #9945FF;
+            box-shadow: 0 0 10px rgba(153, 69, 255, 0.2);
+        }
+        
+        .qr-container {
+            background: white;
+            padding: 20px;
+            border-radius: 12px;
+            box-shadow: 0 0 30px rgba(20, 241, 149, 0.5);
+        }
+        
+        .balance-card {
+            background: linear-gradient(45deg, #1A1B1F, #333333);
+            border: 1px solid #9945FF;
+            box-shadow: 0 0 20px rgba(153, 69, 255, 0.3);
+        }
+        
+        .token-item {
+            background: rgba(26, 27, 31, 0.7);
+            border: 1px solid #333333;
+            transition: all 0.3s ease;
+        }
+        
+        .token-item:hover {
+            border-color: #00FF88;
+            box-shadow: 0 0 10px rgba(0, 255, 136, 0.2);
+        }
+        
+        .scroll-reveal {
+            opacity: 0;
+            transform: translateY(20px);
+            transition: all 0.6s ease;
+        }
+        
+        .scroll-reveal.revealed {
+            opacity: 1;
+            transform: translateY(0);
+        }
+        
+        .payment-modal {
+            background: rgba(10, 11, 13, 0.95);
+            backdrop-filter: blur(10px);
+        }
+    </style>
+</head>
+<body class="text-white">
+    
+    <!-- Navigation -->
+    <nav class="fixed top-0 w-full z-50 bg-dark-space/90 backdrop-blur-md border-b border-pixel-grid">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex justify-between items-center h-16">
+                <div class="flex items-center space-x-3">
+                    <img src="resources/solana-logo.png" alt="VibeSol" class="h-8 w-8">
+                    <h1 class="text-xl font-mono font-bold neon-glow">VibeSol</h1>
+                </div>
+                <div class="hidden md:flex space-x-6">
+                    <a href="index.html" class="text-white font-mono hover:text-solana-green transition-colors">Builder</a>
+                    <a href="templates.html" class="text-white font-mono hover:text-solana-green transition-colors">Templates</a>
+                    <a href="wallet.html" class="text-solana-green font-mono hover:text-bright-teal transition-colors">Wallet</a>
+                </div>
+                <div class="px-4 py-2 rounded-lg border border-bright-teal">
+                    <span class="text-sm font-mono text-bright-teal" id="network-status">Devnet</span>
+                </div>
+            </div>
+        </div>
+    </nav>
+    
+    <!-- Hero Section -->
+    <section class="pt-24 pb-12">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="text-center mb-12 scroll-reveal">
+                <h2 class="text-4xl md:text-6xl font-mono font-bold mb-4">
+                    <span class="neon-glow">Wallet Integration</span><br>
+                    <span class="text-bright-teal">Demo</span>
+                </h2>
+                <p class="text-xl text-gray-300 max-w-3xl mx-auto mb-8">
+                    Experience seamless Solana wallet connectivity. Connect with Phantom, Backpack, 
+                    or Solflare and test Solana Pay QR code generation.
+                </p>
+            </div>
+        </div>
+    </section>
+    
+    <!-- Wallet Connection Section -->
+    <section class="py-12">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+                
+                <!-- Wallet Options -->
+                <div class="space-y-6">
+                    <h3 class="text-2xl font-mono font-bold mb-6 neon-glow">Connect Wallet</h3>
+                    
+                    <div class="wallet-card rounded-lg p-6 cursor-pointer" data-wallet="phantom">
+                        <div class="flex items-center space-x-4">
+                            <div class="w-12 h-12 bg-purple-600 rounded-lg flex items-center justify-center">
+                                <span class="text-white font-bold text-xl">P</span>
+                            </div>
+                            <div class="flex-1">
+                                <h4 class="text-lg font-mono font-semibold text-white">Phantom</h4>
+                                <p class="text-gray-400 text-sm">Most popular Solana wallet</p>
+                            </div>
+                            <div class="wallet-status text-xs font-mono text-gray-400">
+                                Not Connected
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="wallet-card rounded-lg p-6 cursor-pointer" data-wallet="backpack">
+                        <div class="flex items-center space-x-4">
+                            <div class="w-12 h-12 bg-blue-600 rounded-lg flex items-center justify-center">
+                                <span class="text-white font-bold text-xl">B</span>
+                            </div>
+                            <div class="flex-1">
+                                <h4 class="text-lg font-mono font-semibold text-white">Backpack</h4>
+                                <p class="text-gray-400 text-sm">Multi-chain wallet</p>
+                            </div>
+                            <div class="wallet-status text-xs font-mono text-gray-400">
+                                Not Connected
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="wallet-card rounded-lg p-6 cursor-pointer" data-wallet="solflare">
+                        <div class="flex items-center space-x-4">
+                            <div class="w-12 h-12 bg-orange-600 rounded-lg flex items-center justify-center">
+                                <span class="text-white font-bold text-xl">S</span>
+                            </div>
+                            <div class="flex-1">
+                                <h4 class="text-lg font-mono font-semibold text-white">Solflare</h4>
+                                <p class="text-gray-400 text-sm">Advanced Solana features</p>
+                            </div>
+                            <div class="wallet-status text-xs font-mono text-gray-400">
+                                Not Connected
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- Wallet Interface -->
+                <div class="space-y-6">
+                    <div class="balance-card rounded-lg p-6">
+                        <h3 class="text-xl font-mono font-bold mb-4 text-solana-purple">Wallet Balance</h3>
+                        <div class="text-center mb-4">
+                            <div class="text-3xl font-mono font-bold neon-glow mb-2" id="sol-balance">0.00 SOL</div>
+                            <div class="text-gray-400 font-mono text-sm" id="usd-balance">$0.00 USD</div>
+                        </div>
+                        
+                        <div class="space-y-2" id="token-list">
+                            <div class="token-item rounded-lg p-3 flex items-center justify-between">
+                                <div class="flex items-center space-x-3">
+                                    <div class="w-8 h-8 bg-solana-green rounded-full"></div>
+                                    <span class="font-mono text-sm">SOL</span>
+                                </div>
+                                <span class="font-mono text-sm text-solana-green">0.00</span>
+                            </div>
+                            
+                            <div class="token-item rounded-lg p-3 flex items-center justify-between">
+                                <div class="flex items-center space-x-3">
+                                    <div class="w-8 h-12 bg-solana-purple rounded-full"></div>
+                                    <span class="font-mono text-sm">USDC</span>
+                                </div>
+                                <span class="font-mono text-sm text-solana-purple">0.00</span>
+                            </div>
+                            
+                            <div class="token-item rounded-lg p-3 flex items-center justify-between">
+                                <div class="flex items-center space-x-3">
+                                    <div class="w-8 h-8 bg-bright-teal rounded-full"></div>
+                                    <span class="font-mono text-sm">BONK</span>
+                                </div>
+                                <span class="font-mono text-sm text-bright-teal">0.00</span>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="wallet-card rounded-lg p-6">
+                        <h3 class="text-xl font-mono font-bold mb-4 text-solana-green">Quick Actions</h3>
+                        <div class="space-y-3">
+                            <button class="w-full pixel-button py-3 rounded-lg font-mono text-sm" id="request-airdrop">
+                                Request Airdrop
+                            </button>
+                            <button class="w-full border-2 border-solana-purple py-3 rounded-lg font-mono text-sm text-solana-purple hover:bg-solana-purple hover:text-white transition-all" id="generate-payment">
+                                Generate Payment QR
+                            </button>
+                            <button class="w-full border-2 border-bright-teal py-3 rounded-lg font-mono text-sm text-bright-teal hover:bg-bright-teal hover:text-dark-space transition-all" id="sign-message">
+                                Sign Message
+                            </button>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- Transaction History -->
+                <div class="space-y-6">
+                    <div class="wallet-card rounded-lg p-6">
+                        <h3 class="text-xl font-mono font-bold mb-4 text-bright-teal">Recent Transactions</h3>
+                        <div class="space-y-3" id="transaction-list">
+                            <div class="transaction-item rounded-lg p-4">
+                                <div class="flex items-center justify-between mb-2">
+                                    <span class="font-mono text-sm text-solana-green">+2.5 SOL</span>
+                                    <span class="text-xs text-gray-400">2 min ago</span>
+                                </div>
+                                <div class="text-xs text-gray-400 font-mono truncate">
+                                    From: 4xKpP...8XyZ
+                                </div>
+                                <div class="text-xs text-gray-400">Airdrop received</div>
+                            </div>
+                            
+                            <div class="transaction-item rounded-lg p-4">
+                                <div class="flex items-center justify-between mb-2">
+                                    <span class="font-mono text-sm text-solana-purple">-0.1 SOL</span>
+                                    <span class="text-xs text-gray-400">5 min ago</span>
+                                </div>
+                                <div class="text-xs text-gray-400 font-mono truncate">
+                                    To: 7mNqR...3KpL
+                                </div>
+                                <div class="text-xs text-gray-400">Payment sent</div>
+                            </div>
+                            
+                            <div class="transaction-item rounded-lg p-4">
+                                <div class="flex items-center justify-between mb-2">
+                                    <span class="font-mono text-sm text-bright-teal">+1000 BONK</span>
+                                    <span class="text-xs text-gray-400">1 hour ago</span>
+                                </div>
+                                <div class="text-xs text-gray-400 font-mono truncate">
+                                    From: 9xKpP...2XyZ
+                                </div>
+                                <div class="text-xs text-gray-400">Token transfer</div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="wallet-card rounded-lg p-6">
+                        <h3 class="text-xl font-mono font-bold mb-4 text-terminal-green">Wallet Info</h3>
+                        <div class="space-y-2 text-sm">
+                            <div class="flex justify-between">
+                                <span class="text-gray-400">Public Key:</span>
+                                <span class="font-mono text-xs truncate max-w-32" id="public-key">Not Connected</span>
+                            </div>
+                            <div class="flex justify-between">
+                                <span class="text-gray-400">Network:</span>
+                                <span class="font-mono text-bright-teal" id="wallet-network">Devnet</span>
+                            </div>
+                            <div class="flex justify-between">
+                                <span class="text-gray-400">Status:</span>
+                                <span class="font-mono text-solana-green" id="connection-status">Disconnected</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+    
+    <!-- Solana Pay QR Generator -->
+    <section class="py-12 bg-gradient-to-r from-dark-space to-card-bg">
+        <div class="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="text-center mb-12 scroll-reveal">
+                <h3 class="text-3xl font-mono font-bold mb-4 neon-glow">Solana Pay Demo</h3>
+                <p class="text-gray-300 max-w-2xl mx-auto">
+                    Generate Solana Pay QR codes for instant payments. Scan with any Solana Pay compatible wallet.
+                </p>
+            </div>
+            
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
+                <div class="wallet-card rounded-lg p-6 scroll-reveal">
+                    <h4 class="text-xl font-mono font-bold mb-6 text-solana-green">Payment Details</h4>
+                    
+                    <div class="space-y-4">
+                        <div>
+                            <label class="block text-sm font-mono mb-2 text-gray-300">Amount (SOL)</label>
+                            <input type="number" id="payment-amount" class="w-full bg-dark-space border border-pixel-grid rounded-lg px-4 py-3 font-mono text-white focus:border-solana-green focus:outline-none" placeholder="0.1" step="0.01">
+                        </div>
+                        
+                        <div>
+                            <label class="block text-sm font-mono mb-2 text-gray-300">Recipient Address</label>
+                            <input type="text" id="recipient-address" class="w-full bg-dark-space border border-pixel-grid rounded-lg px-4 py-3 font-mono text-white focus:border-solana-green focus:outline-none text-xs" placeholder="7xKpP...8XyZ" value="7xKpP8XyZ9mNqR3KpL2XyZ9mNqR3KpL2XyZ9mNqR3KpL">
+                        </div>
+                        
+                        <div>
+                            <label class="block text-sm font-mono mb-2 text-gray-300">Memo (Optional)</label>
+                            <input type="text" id="payment-memo" class="w-full bg-dark-space border border-pixel-grid rounded-lg px-4 py-3 font-mono text-white focus:border-solana-green focus:outline-none" placeholder="Payment for services">
+                        </div>
+                        
+                        <button class="w-full pixel-button py-3 rounded-lg font-mono font-semibold" id="generate-qr-btn">
+                            Generate Payment QR
+                        </button>
+                    </div>
+                </div>
+                
+                <div class="wallet-card rounded-lg p-6 scroll-reveal">
+                    <h4 class="text-xl font-mono font-bold mb-6 text-bright-teal">QR Code</h4>
+                    
+                    <div class="text-center">
+                        <div class="qr-container inline-block mb-4" id="qr-container">
+                            <div class="w-48 h-48 bg-gray-100 rounded-lg flex items-center justify-center">
+                                <span class="text-gray-500 font-mono text-sm">Enter amount to generate QR</span>
+                            </div>
+                        </div>
+                        
+                        <div class="space-y-2 text-sm text-gray-400">
+                            <p>Scan with any Solana Pay compatible wallet</p>
+                            <p class="text-xs">Supports Phantom, Backpack, Solflare, and more</p>
+                        </div>
+                        
+                        <button class="mt-4 border-2 border-solana-purple px-6 py-2 rounded-lg font-mono text-sm text-solana-purple hover:bg-solana-purple hover:text-white transition-all" id="copy-qr-btn" style="display: none;">
+                            Copy QR Code
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+    
+    <!-- Payment Modal -->
+    <div id="payment-modal" class="fixed inset-0 payment-modal z-50 hidden items-center justify-center">
+        <div class="bg-card-bg rounded-lg p-8 max-w-md w-full mx-4">
+            <div class="text-center">
+                <h3 class="text-2xl font-mono font-bold mb-4 neon-glow">Payment Generated</h3>
+                <div class="qr-container inline-block mb-4">
+                    <div id="modal-qr-code" class="w-48 h-48"></div>
+                </div>
+                <p class="text-gray-300 text-sm mb-6">Scan this QR code with your Solana wallet to complete the payment.</p>
+                <div class="flex space-x-3">
+                    <button class="flex-1 pixel-button py-2 px-4 rounded font-mono" onclick="closePaymentModal()">Close</button>
+                    <button class="flex-1 border-2 border-solana-purple py-2 px-4 rounded font-mono text-solana-purple hover:bg-solana-purple hover:text-white transition-all" onclick="copyPaymentLink()">Copy Link</button>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Footer -->
+    <footer class="border-t border-pixel-grid mt-12 py-8">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 text-center">
+            <div class="flex items-center justify-center space-x-2 mb-4">
+                <img src="resources/solana-logo.png" alt="Solana" class="h-6 w-6">
+                <span class="font-mono text-solana-green">Built with Solana Mobile Stack</span>
+            </div>
+            <p class="text-gray-400 text-sm font-mono">© 2025 VibeSol Mobile Builder. OK Computer Design System.</p>
+        </div>
+    </footer>
+    
+    <script>
+        let currentWallet = null;
+        let paymentQRCode = null;
+        
+        document.addEventListener('DOMContentLoaded', function() {
+            initWalletConnection();
+            initSolanaPay();
+            initScrollReveal();
+        });
+        
+        function initWalletConnection() {
+            const walletCards = document.querySelectorAll('.wallet-card[data-wallet]');
+            
+            walletCards.forEach(card => {
+                card.addEventListener('click', () => {
+                    const walletType = card.dataset.wallet;
+                    connectWallet(walletType, card);
+                });
+            });
+        }
+        
+        function connectWallet(walletType, cardElement) {
+            if (currentWallet === walletType) {
+                disconnectWallet();
+                return;
+            }
+            
+            // Update UI to show connecting
+            cardElement.classList.add('connecting');
+            const statusElement = cardElement.querySelector('.wallet-status');
+            statusElement.textContent = 'Connecting...';
+            statusElement.classList.remove('text-gray-400');
+            statusElement.classList.add('text-bright-teal');
+            
+            // Simulate connection process
+            setTimeout(() => {
+                currentWallet = walletType;
+                cardElement.classList.remove('connecting');
+                cardElement.classList.add('connected');
+                statusElement.textContent = 'Connected';
+                statusElement.classList.remove('text-bright-teal');
+                statusElement.classList.add('text-solana-green');
+                
+                // Update wallet info
+                updateWalletInfo(walletType);
+                
+                // Update balance
+                updateBalance();
+                
+                // Animate connection
+                anime({
+                    targets: cardElement,
+                    scale: [1, 1.05, 1],
+                    duration: 300,
+                    easing: 'easeOutQuad'
+                });
+                
+            }, 2000);
+        }
+        
+        function disconnectWallet() {
+            if (!currentWallet) return;
+            
+            const cardElement = document.querySelector(`[data-wallet="${currentWallet}"]`);
+            cardElement.classList.remove('connected');
+            const statusElement = cardElement.querySelector('.wallet-status');
+            statusElement.textContent = 'Not Connected';
+            statusElement.classList.remove('text-solana-green');
+            statusElement.classList.add('text-gray-400');
+            
+            currentWallet = null;
+            
+            // Reset wallet info
+            document.getElementById('public-key').textContent = 'Not Connected';
+            document.getElementById('connection-status').textContent = 'Disconnected';
+            document.getElementById('sol-balance').textContent = '0.00 SOL';
+            document.getElementById('usd-balance').textContent = '$0.00 USD';
+        }
+        
+        function updateWalletInfo(walletType) {
+            const publicKey = generateMockPublicKey();
+            document.getElementById('public-key').textContent = publicKey;
+            document.getElementById('connection-status').textContent = `Connected (${walletType})`;
+        }
+        
+        function updateBalance() {
+            const solBalance = (Math.random() * 10).toFixed(2);
+            const usdBalance = (solBalance * 150).toFixed(2);
+            
+            document.getElementById('sol-balance').textContent = `${solBalance} SOL`;
+            document.getElementById('usd-balance').textContent = `$${usdBalance} USD`;
+            
+            // Update token balances
+            const tokenItems = document.querySelectorAll('.token-item');
+            tokenItems.forEach((item, index) => {
+                const balanceElement = item.querySelector('.font-mono:last-child');
+                if (index === 0) { // SOL
+                    balanceElement.textContent = solBalance;
+                } else if (index === 1) { // USDC
+                    balanceElement.textContent = (Math.random() * 1000).toFixed(0);
+                } else { // BONK
+                    balanceElement.textContent = (Math.random() * 1000000).toFixed(0);
+                }
+            });
+        }
+        
+        function generateMockPublicKey() {
+            const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
+            let result = '';
+            for (let i = 0; i < 32; i++) {
+                result += chars.charAt(Math.floor(Math.random() * chars.length));
+            }
+            return `${result.slice(0, 4)}...${result.slice(-4)}`;
+        }
+        
+        function initSolanaPay() {
+            document.getElementById('generate-qr-btn').addEventListener('click', generatePaymentQR);
+            document.getElementById('request-airdrop').addEventListener('click', requestAirdrop);
+            document.getElementById('sign-message').addEventListener('click', signMessage);
+            document.getElementById('generate-payment').addEventListener('click', showPaymentModal);
+        }
+        
+        function generatePaymentQR() {
+            const amount = document.getElementById('payment-amount').value;
+            const recipient = document.getElementById('recipient-address').value;
+            const memo = document.getElementById('payment-memo').value;
+            
+            if (!amount || !recipient) {
+                alert('Please enter amount and recipient address');
+                return;
+            }
+            
+            // Generate Solana Pay URL
+            const solanaPayUrl = `solana:pay:${recipient}?amount=${amount}&memo=${encodeURIComponent(memo || 'Payment')}&reference=${generateMockReference()}`;
+            
+            // Generate QR code
+            const qrContainer = document.getElementById('qr-container');
+            qrContainer.innerHTML = '';
+            
+            QRCode.toCanvas(qrContainer, solanaPayUrl, {
+                width: 192,
+                margin: 1,
+                color: {
+                    dark: '#00FF88',
+                    light: '#FFFFFF'
+                }
+            }, (error) => {
+                if (error) console.error(error);
+                
+                // Show copy button
+                document.getElementById('copy-qr-btn').style.display = 'block';
+                
+                // Animate QR generation
+                anime({
+                    targets: qrContainer,
+                    scale: [0.8, 1],
+                    opacity: [0, 1],
+                    duration: 500,
+                    easing: 'easeOutQuad'
+                });
+            });
+        }
+        
+        function generateMockReference() {
+            return Math.random().toString(36).substring(2, 15);
+        }
+        
+        function requestAirdrop() {
+            if (!currentWallet) {
+                alert('Please connect a wallet first');
+                return;
+            }
+            
+            const button = document.getElementById('request-airdrop');
+            button.textContent = 'Requesting...';
+            button.disabled = true;
+            
+            // Simulate airdrop request
+            setTimeout(() => {
+                updateBalance();
+                addTransaction('Airdrop received', '+2.5 SOL', 'success');
+                
+                button.textContent = 'Request Airdrop';
+                button.disabled = false;
+                
+                // Animate success
+                anime({
+                    targets: button,
+                    backgroundColor: ['#00FF88', '#00FF88'],
+                    duration: 1000,
+                    easing: 'easeOutQuad'
+                });
+            }, 2000);
+        }
+        
+        function signMessage() {
+            if (!currentWallet) {
+                alert('Please connect a wallet first');
+                return;
+            }
+            
+            const message = 'Hello from VibeSol Mobile Builder!';
+            
+            // Simulate message signing
+            setTimeout(() => {
+                const signature = generateMockSignature();
+                alert(`Message signed successfully!\n\nMessage: ${message}\n\nSignature: ${signature}`);
+                
+                addTransaction('Message signed', 'Signature generated', 'success');
+            }, 1000);
+        }
+        
+        function generateMockSignature() {
+            const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/=';
+            let result = '';
+            for (let i = 0; i < 64; i++) {
+                result += chars.charAt(Math.floor(Math.random() * chars.length));
+            }
+            return result;
+        }
+        
+        function addTransaction(type, amount, status) {
+            const transactionList = document.getElementById('transaction-list');
+            const transactionElement = document.createElement('div');
+            transactionElement.className = 'transaction-item rounded-lg p-4';
+            
+            const colorClass = status === 'success' ? 'text-solana-green' : 'text-solana-purple';
+            
+            transactionElement.innerHTML = `
+                <div class="flex items-center justify-between mb-2">
+                    <span class="font-mono text-sm ${colorClass}">${amount}</span>
+                    <span class="text-xs text-gray-400">Just now</span>
+                </div>
+                <div class="text-xs text-gray-400">${type}</div>
+            `;
+            
+            transactionList.insertBefore(transactionElement, transactionList.firstChild);
+            
+            // Animate new transaction
+            anime({
+                targets: transactionElement,
+                opacity: [0, 1],
+                translateX: [-20, 0],
+                duration: 300,
+                easing: 'easeOutQuad'
+            });
+        }
+        
+        function showPaymentModal() {
+            document.getElementById('payment-modal').classList.remove('hidden');
+            document.getElementById('payment-modal').classList.add('flex');
+            
+            // Generate QR in modal
+            setTimeout(() => {
+                generateModalQR();
+            }, 100);
+        }
+        
+        function generateModalQR() {
+            const amount = document.getElementById('payment-amount').value || '0.1';
+            const recipient = document.getElementById('recipient-address').value || '7xKpP8XyZ9mNqR3KpL2XyZ9mNqR3KpL2XyZ9mNqR3KpL';
+            const memo = document.getElementById('payment-memo').value || 'Payment';
+            
+            const solanaPayUrl = `solana:pay:${recipient}?amount=${amount}&memo=${encodeURIComponent(memo)}&reference=${generateMockReference()}`;
+            
+            const modalQrContainer = document.getElementById('modal-qr-code');
+            modalQrContainer.innerHTML = '';
+            
+            QRCode.toCanvas(modalQrContainer, solanaPayUrl, {
+                width: 192,
+                margin: 1,
+                color: {
+                    dark: '#00FF88',
+                    light: '#FFFFFF'
+                }
+            });
+        }
+        
+        function closePaymentModal() {
+            document.getElementById('payment-modal').classList.add('hidden');
+            document.getElementById('payment-modal').classList.remove('flex');
+        }
+        
+        function copyPaymentLink() {
+            const amount = document.getElementById('payment-amount').value || '0.1';
+            const recipient = document.getElementById('recipient-address').value || '7xKpP8XyZ9mNqR3KpL2XyZ9mNqR3KpL2XyZ9mNqR3KpL';
+            const memo = document.getElementById('payment-memo').value || 'Payment';
+            
+            const solanaPayUrl = `solana:pay:${recipient}?amount=${amount}&memo=${encodeURIComponent(memo)}&reference=${generateMockReference()}`;
+            
+            navigator.clipboard.writeText(solanaPayUrl).then(() => {
+                alert('Payment link copied to clipboard!');
+            });
+        }
+        
+        function initScrollReveal() {
+            const observerOptions = {
+                threshold: 0.1,
+                rootMargin: '0px 0px -50px 0px'
+            };
+            
+            const observer = new IntersectionObserver((entries) => {
+                entries.forEach(entry => {
+                    if (entry.isIntersecting) {
+                        entry.target.classList.add('revealed');
+                    }
+                });
+            }, observerOptions);
+            
+            document.querySelectorAll('.scroll-reveal').forEach(el => {
+                observer.observe(el);
+            });
+        }
+    </script>
+</body>
+</html>
